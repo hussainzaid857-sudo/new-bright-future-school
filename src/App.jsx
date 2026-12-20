@@ -9,8 +9,83 @@ const sections = [
   ['results', '📊', 'Results'],
   ['admissions', '📝', 'Admissions'],
   ['job_applications', '💼', 'Job Applications'],
-  ['notices', '📢', 'Notices']
+  ['notices', '📢', 'Notices'],
+  ['attendance', '📅', 'Attendance'],
+  ['school_settings', '⚙️', 'School Settings']
 ];
+
+const fields = {
+  students: [
+    { name: 'name', label: 'Student Name', required: true },
+    { name: 'father_name', label: 'Father Name' },
+    { name: 'class_name', label: 'Class' },
+    { name: 'roll_number', label: 'Roll Number' },
+    { name: 'phone', label: 'Phone Number' },
+    { name: 'address', label: 'Address' }
+  ],
+  teachers: [
+    { name: 'name', label: 'Teacher Name', required: true },
+    { name: 'subject', label: 'Subject' },
+    { name: 'qualification', label: 'Qualification' },
+    { name: 'phone', label: 'Phone' },
+    { name: 'email', label: 'Email', type: 'email' },
+    { name: 'active', label: 'Active Teacher', type: 'checkbox' }
+  ],
+  results: [
+    { name: 'student_name', label: 'Student Name' },
+    { name: 'student_id', label: 'Student ID (optional)' },
+    { name: 'class_name', label: 'Class' },
+    { name: 'exam_name', label: 'Exam Name' },
+    { name: 'total_marks', label: 'Total Marks', type: 'number' },
+    { name: 'obtained_marks', label: 'Obtained Marks', type: 'number' },
+    { name: 'published', label: 'Publish Result', type: 'checkbox' }
+  ],
+  admissions: [
+    { name: 'student_name', label: 'Student Name', required: true },
+    { name: 'father_name', label: 'Father Name' },
+    { name: 'class_name', label: 'Class' },
+    { name: 'phone', label: 'Phone' },
+    { name: 'address', label: 'Address' },
+    { name: 'status', label: 'Application Status' }
+  ],
+  job_applications: [
+    { name: 'applicant_name', label: 'Applicant Name', required: true },
+    { name: 'qualification', label: 'Qualification' },
+    { name: 'subject', label: 'Subject' },
+    { name: 'phone', label: 'Phone' },
+    { name: 'email', label: 'Email', type: 'email' },
+    { name: 'status', label: 'Application Status' }
+  ],
+  notices: [
+    { name: 'title', label: 'Notice Title', required: true },
+    { name: 'description', label: 'Notice Details', type: 'textarea' },
+    { name: 'published', label: 'Publish Notice', type: 'checkbox' }
+  ],
+  attendance: [
+    { name: 'student_id', label: 'Student ID (UUID)' },
+    { name: 'attendance_date', label: 'Attendance Date', type: 'date' },
+    { name: 'status', label: 'Status (Present / Absent / Leave)' }
+  ],
+  school_settings: [
+    { name: 'setting_key', label: 'Setting Name', required: true },
+    { name: 'setting_value', label: 'Setting Value', type: 'textarea' }
+  ]
+};
+
+const titles = {
+  overview: 'School Overview',
+  students: 'Student Management',
+  teachers: 'Teacher Management',
+  results: 'Examination Results',
+  admissions: 'Admission Applications',
+  job_applications: 'Teacher Job Applications',
+  notices: 'School Notices',
+  attendance: 'Student Attendance',
+  school_settings: 'School Settings'
+};
+
+const primaryKey = section =>
+  section === 'school_settings' ? 'setting_key' : 'id';
 
 export default function App() {
   const [page, setPage] = useState('home');
@@ -23,9 +98,16 @@ export default function App() {
   const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState('');
+  const [formData, setFormData] = useState({});
+  const [editingId, setEditingId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
       if (data.session) checkAdmin(data.session.user);
     });
   }, []);
@@ -45,14 +127,8 @@ export default function App() {
       return;
     }
 
-    if (!data) {
-      setMessage('Profile record nahi mila.');
-      setPage('login');
-      return;
-    }
-
-    if (data.role !== 'admin') {
-      setMessage('Account role: ' + data.role);
+    if (!data || data.role !== 'admin') {
+      setMessage('Admin access nahi mila.');
       setPage('login');
       return;
     }
@@ -87,17 +163,13 @@ export default function App() {
     setUser(null);
     setPage('home');
     setActive('overview');
+    setMessage('');
   }
 
   async function loadDashboard() {
-    const tables = [
-      'students',
-      'teachers',
-      'results',
-      'admissions',
-      'job_applications',
-      'notices'
-    ];
+    const tables = sections
+      .map(item => item[0])
+      .filter(item => item !== 'overview' && item !== 'school_settings');
 
     const values = {};
 
@@ -106,7 +178,7 @@ export default function App() {
         .from(table)
         .select('*', { count: 'exact', head: true });
 
-      values[table] = error ? 0 : count;
+      values[table] = error ? 'Error' : count;
     }
 
     setCounts(values);
@@ -120,17 +192,20 @@ export default function App() {
 
     setLoading(true);
     setMessage('');
+    setRecords([]);
 
-    const { data, error } = await supabase
-      .from(section)
-      .select('*')
-      .limit(50);
+    let query = supabase.from(section).select('*');
+
+    if (section !== 'school_settings') {
+      query = query.order('created_at', { ascending: false });
+    }
+
+    const { data, error } = await query.limit(100);
 
     setLoading(false);
 
     if (error) {
-      setMessage(error.message);
-      setRecords([]);
+      setMessage('Database Error: ' + error.message);
       return;
     }
 
@@ -139,18 +214,166 @@ export default function App() {
 
   function openSection(section) {
     setActive(section);
+    setShowForm(false);
+    setEditingId(null);
+    setFormData({});
     loadRecords(section);
   }
 
-  const titles = {
-    overview: 'School Overview',
-    students: 'Student Management',
-    teachers: 'Teacher Management',
-    results: 'Examination Results',
-    admissions: 'Admission Applications',
-    job_applications: 'Teacher Job Applications',
-    notices: 'School Notices'
-  };
+  function startAdd() {
+    const initial = {};
+
+    fields[active].forEach(field => {
+      initial[field.name] = field.type === 'checkbox' ? false : '';
+    });
+
+    if (active === 'admissions') initial.status = 'Pending';
+    if (active === 'job_applications') initial.status = 'Pending';
+
+    setFormData(initial);
+    setEditingId(null);
+    setShowForm(true);
+    setMessage('');
+  }
+
+  function startEdit(record) {
+    const values = {};
+
+    fields[active].forEach(field => {
+      values[field.name] = record[field.name] ?? (
+        field.type === 'checkbox' ? false : ''
+      );
+    });
+
+    setFormData(values);
+    setEditingId(record[primaryKey(active)]);
+    setShowForm(true);
+    setMessage('');
+  }
+
+  function updateField(name, value) {
+    setFormData(previous => ({
+      ...previous,
+      [name]: value
+    }));
+  }
+
+  async function saveRecord(e) {
+    e.preventDefault();
+    setBusy(true);
+    setMessage('');
+
+    const payload = {};
+
+    fields[active].forEach(field => {
+      let value = formData[field.name];
+
+      if (field.type === 'number') {
+        value = value === '' ? null : Number(value);
+      } else if (field.type !== 'checkbox') {
+        value = value === '' ? null : value;
+      }
+
+      payload[field.name] = value;
+    });
+
+    let result;
+
+    if (editingId) {
+      result = await supabase
+        .from(active)
+        .update(payload)
+        .eq(primaryKey(active), editingId);
+    } else {
+      result = await supabase
+        .from(active)
+        .insert([payload]);
+    }
+
+    setBusy(false);
+
+    if (result.error) {
+      setMessage('Save Error: ' + result.error.message);
+      return;
+    }
+
+    setMessage(editingId ? 'Information updated successfully!' : 'Information added successfully!');
+    setShowForm(false);
+    setEditingId(null);
+    setFormData({});
+    await loadRecords(active);
+    await loadDashboard();
+  }
+
+  async function deleteRecord(record) {
+    const key = primaryKey(active);
+    const value = record[key];
+
+    if (!window.confirm('Kya aap waqai is record ko delete karna chahte hain?')) {
+      return;
+    }
+
+    setMessage('');
+
+    const { error } = await supabase
+      .from(active)
+      .delete()
+      .eq(key, value);
+
+    if (error) {
+      setMessage('Delete Error: ' + error.message);
+      return;
+    }
+
+    setMessage('Record successfully deleted!');
+    await loadRecords(active);
+    await loadDashboard();
+  }
+
+  function renderField(field) {
+    const value = formData[field.name] ?? '';
+
+    if (field.type === 'checkbox') {
+      return (
+        <label key={field.name} style={{display:'flex',gap:10,alignItems:'center',margin:'14px 0'}}>
+          <input
+            type="checkbox"
+            checked={Boolean(value)}
+            onChange={e => updateField(field.name, e.target.checked)}
+          />
+          {field.label}
+        </label>
+      );
+    }
+
+    if (field.type === 'textarea') {
+      return (
+        <label key={field.name} style={{display:'block',marginBottom:14}}>
+          <span>{field.label}</span>
+          <textarea
+            value={value}
+            required={field.required}
+            onChange={e => updateField(field.name, e.target.value)}
+            rows={3}
+            style={{display:'block',width:'100%',padding:12,marginTop:6}}
+          />
+        </label>
+      );
+    }
+
+    return (
+      <label key={field.name} style={{display:'block',marginBottom:14}}>
+        <span>{field.label}</span>
+        <input
+          type={field.type || 'text'}
+          value={value}
+          required={field.required}
+          onChange={e => updateField(field.name, e.target.value)}
+          style={{display:'block',width:'100%',padding:12,marginTop:6}}
+        />
+      </label>
+    );
+  }
 
   return (
     <>
@@ -286,9 +509,7 @@ export default function App() {
             <h1>Administrator Login</h1>
             <p>School Management Portal</p>
 
-            {message && (
-              <p style={{color:'#c62828'}}>{message}</p>
-            )}
+            {message && <p style={{color:'#c62828'}}>{message}</p>}
 
             <input
               type="email"
@@ -310,11 +531,7 @@ export default function App() {
               {busy ? 'PLEASE WAIT...' : 'SECURE LOGIN'}
             </button>
 
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setPage('home')}
-            >
+            <button type="button" className="secondary" onClick={() => setPage('home')}>
               BACK TO WEBSITE
             </button>
           </form>
@@ -345,7 +562,9 @@ export default function App() {
             <p>Welcome, {user.email}</p>
 
             {message && (
-              <p style={{color:'#c62828'}}>{message}</p>
+              <p style={{color: message.includes('Error') ? '#c62828' : '#16834a'}}>
+                {message}
+              </p>
             )}
 
             {active === 'overview' ? (
@@ -354,7 +573,10 @@ export default function App() {
                   ['Students', counts.students, '🎓'],
                   ['Teachers', counts.teachers, '👩‍🏫'],
                   ['Results', counts.results, '📊'],
-                  ['Admissions', counts.admissions, '📝']
+                  ['Admissions', counts.admissions, '📝'],
+                  ['Job Applications', counts.job_applications, '💼'],
+                  ['Notices', counts.notices, '📢'],
+                  ['Attendance', counts.attendance, '📅']
                 ].map(([label, value, icon]) => (
                   <div className="stat-card" key={label}>
                     <h3>{icon} {label}</h3>
@@ -364,32 +586,80 @@ export default function App() {
               </div>
             ) : (
               <section>
-                <h2>{titles[active]}</h2>
+                <div style={{display:'flex',gap:12,flexWrap:'wrap',alignItems:'center',justifyContent:'space-between'}}>
+                  <h2>{titles[active]}</h2>
+                  <button onClick={startAdd}>＋ Add New</button>
+                </div>
+
+                {showForm && (
+                  <form
+                    onSubmit={saveRecord}
+                    style={{
+                      background:'#f1f6ff',
+                      padding:20,
+                      borderRadius:12,
+                      margin:'20px 0',
+                      border:'1px solid #cbdcf5'
+                    }}
+                  >
+                    <h3>{editingId ? 'Edit Information' : 'Add New Information'}</h3>
+
+                    {fields[active].map(renderField)}
+
+                    <div style={{display:'flex',gap:10,flexWrap:'wrap'}}>
+                      <button type="submit" disabled={busy}>
+                        {busy ? 'Saving...' : 'Save Information'}
+                      </button>
+                      <button
+                        type="button"
+                        className="secondary"
+                        onClick={() => {
+                          setShowForm(false);
+                          setEditingId(null);
+                        }}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </form>
+                )}
 
                 {loading ? (
                   <p>Loading records...</p>
                 ) : records.length === 0 ? (
-                  <p>No records found in this section.</p>
+                  <p>No records found in this section. Add your first record.</p>
                 ) : (
                   <div style={{overflowX:'auto'}}>
                     <table style={{width:'100%',borderCollapse:'collapse'}}>
                       <thead>
                         <tr>
                           {Object.keys(records[0]).map(key => (
-                            <th key={key} style={{padding:12,textAlign:'left'}}>
-                              {key}
+                            <th key={key} style={{padding:12,textAlign:'left',background:'#eaf2ff'}}>
+                              {key.replaceAll('_', ' ').toUpperCase()}
                             </th>
                           ))}
+                          <th style={{padding:12}}>ACTIONS</th>
                         </tr>
                       </thead>
                       <tbody>
                         {records.map((record,index) => (
-                          <tr key={record.id || index}>
+                          <tr key={record[primaryKey(active)] || index}>
                             {Object.keys(records[0]).map(key => (
-                              <td key={key} style={{padding:12}}>
-                                {String(record[key] ?? '')}
+                              <td key={key} style={{padding:12,borderBottom:'1px solid #ddd'}}>
+                                {typeof record[key] === 'boolean'
+                                  ? (record[key] ? 'Yes' : 'No')
+                                  : String(record[key] ?? '')}
                               </td>
                             ))}
+                            <td style={{padding:12,whiteSpace:'nowrap'}}>
+                              <button onClick={() => startEdit(record)}>✏️ Edit</button>
+                              <button
+                                onClick={() => deleteRecord(record)}
+                                style={{background:'#c62828',marginLeft:6}}
+                              >
+                                🗑️ Delete
+                              </button>
+                            </td>
                           </tr>
                         ))}
                       </tbody>
