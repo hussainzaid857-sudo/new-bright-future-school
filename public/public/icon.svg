@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="100" fill="#1e40af"/>
+  <path d="M100 220 L256 110 L412 220 L390 245 L256 150 L122 245 Z" fill="#ffffff"/>
+  <path d="M145 230 H367 V365 H145 Z" fill="#ffffff"/>
+  <path d="M220 275 H292 V365 H220 Z" fill="#1e40af"/>
+  <path d="M170 260 H205 V295 H170 Z M307 260 H342 V295 H307 Z" fill="#1e40af"/>
+  <text x="256" y="420" font-size="34" font-weight="bold" text-anchor="middle" fill="#ffffff">NBFS</text>
+</svg>
