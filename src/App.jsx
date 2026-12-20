@@ -9,7 +9,7 @@ const sections = [
   ['results', '📊', 'Results'],
   ['admissions', '📝', 'Admissions'],
   ['job_applications', '💼', 'Job Applications'],
-  ['notices', '📢', 'Notices'],
+  ['notices', '📢', 'Notices']
 ];
 
 export default function App() {
@@ -18,7 +18,6 @@ export default function App() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [user, setUser] = useState(null);
-  const [roleChecking, setRoleChecking] = useState(false);
   const [active, setActive] = useState('overview');
   const [counts, setCounts] = useState({});
   const [records, setRecords] = useState([]);
@@ -32,18 +31,28 @@ export default function App() {
   }, []);
 
   async function checkAdmin(currentUser) {
-    setRoleChecking(true);
+    setMessage('');
+
     const { data, error } = await supabase
       .from('profiles')
       .select('role')
       .eq('id', currentUser.id)
       .maybeSingle();
 
-    setRoleChecking(false);
+    if (error) {
+      setMessage('Database Error: ' + error.message);
+      setPage('login');
+      return;
+    }
 
-    if (error || data?.role !== 'admin') {
-      await supabase.auth.signOut();
-      setMessage('Admin access nahi mila. Apna administrator account check karein.');
+    if (!data) {
+      setMessage('Profile record nahi mila.');
+      setPage('login');
+      return;
+    }
+
+    if (data.role !== 'admin') {
+      setMessage('Account role: ' + data.role);
       setPage('login');
       return;
     }
@@ -91,12 +100,15 @@ export default function App() {
     ];
 
     const values = {};
+
     for (const table of tables) {
-      const { count } = await supabase
+      const { count, error } = await supabase
         .from(table)
         .select('*', { count: 'exact', head: true });
-      values[table] = count || 0;
+
+      values[table] = error ? 0 : count;
     }
+
     setCounts(values);
   }
 
@@ -127,7 +139,6 @@ export default function App() {
 
   function openSection(section) {
     setActive(section);
-    setMessage('');
     loadRecords(section);
   }
 
@@ -149,7 +160,7 @@ export default function App() {
           <div>
             <h1>NEW BRIGHT FUTURE</h1>
             <p>ELEMENTARY PUBLIC SCHOOL</p>
-            <small>MALHAN • LEARNING FOR A BRIGHTER FUTURE</small>
+            <small>MALHAN • A BRIGHTER FUTURE</small>
           </div>
         </div>
 
@@ -181,13 +192,25 @@ export default function App() {
             <div className="welcome">
               <span>WELCOME</span>
               <h2>Education That Builds the Future</h2>
-              <p>New Bright Future Elementary Public School, Malhan, is dedicated to providing a positive learning environment where students can grow, learn and succeed.</p>
+              <p>New Bright Future Elementary Public School, Malhan.</p>
             </div>
 
             <div className="feature-grid">
-              <div className="feature"><div>📚</div><h3>Quality Education</h3><p>Learning with knowledge, discipline and confidence.</p></div>
-              <div className="feature"><div>👩‍🏫</div><h3>Dedicated Teachers</h3><p>Supporting every student's educational journey.</p></div>
-              <div className="feature"><div>🌟</div><h3>Bright Future</h3><p>Helping children discover their potential.</p></div>
+              <div className="feature">
+                <div>📚</div>
+                <h3>Quality Education</h3>
+                <p>Learning with knowledge and confidence.</p>
+              </div>
+              <div className="feature">
+                <div>👩‍🏫</div>
+                <h3>Dedicated Teachers</h3>
+                <p>Supporting every student's journey.</p>
+              </div>
+              <div className="feature">
+                <div>🌟</div>
+                <h3>Bright Future</h3>
+                <p>Helping children discover their potential.</p>
+              </div>
             </div>
 
             <section className="admission-banner">
@@ -200,58 +223,60 @@ export default function App() {
       )}
 
       {page === 'about' && (
-        <main><section>
-          <h2>About Our School</h2>
-          <p>New Bright Future Elementary Public School, Malhan.</p>
-          <h3>Our Mission</h3>
-          <p>To encourage learning, good character and confidence.</p>
-          <h3>Our Vision</h3>
-          <p>To help every child become a responsible and successful individual.</p>
-        </section></main>
+        <main>
+          <section>
+            <h2>About Our School</h2>
+            <p>New Bright Future Elementary Public School, Malhan.</p>
+            <h3>Our Mission</h3>
+            <p>To encourage learning, good character and confidence.</p>
+          </section>
+        </main>
       )}
 
       {page === 'academics' && (
-        <main><section>
-          <h2>Academic Programs</h2>
-          <p>Our academic program supports children's learning and development.</p>
-          <div className="feature-grid">
-            <div className="feature"><h3>Primary Education</h3><p>Foundational learning and skills.</p></div>
-            <div className="feature"><h3>Elementary Education</h3><p>Knowledge, creativity and development.</p></div>
-          </div>
-        </section></main>
+        <main>
+          <section>
+            <h2>Academic Programs</h2>
+            <p>Our academic program supports children's learning and development.</p>
+          </section>
+        </main>
       )}
 
       {page === 'admissions' && (
-        <main><section>
-          <h2>Admissions</h2>
-          <p>Welcome to New Bright Future Elementary Public School, Malhan.</p>
-          <p>For admission information, please contact the school administration.</p>
-          <h3>Admission Enquiry</h3>
-          <p>Visit the school to obtain admission details and application forms.</p>
-        </section></main>
+        <main>
+          <section>
+            <h2>Admissions</h2>
+            <p>For admission information, please contact the school administration.</p>
+          </section>
+        </main>
       )}
 
       {page === 'teachers' && (
-        <main><section>
-          <h2>Our Teachers</h2>
-          <p>Our teaching team supports students in their learning journey.</p>
-        </section></main>
+        <main>
+          <section>
+            <h2>Our Teachers</h2>
+            <p>Our teaching team supports students in their learning journey.</p>
+          </section>
+        </main>
       )}
 
       {page === 'results' && (
-        <main><section>
-          <h2>Student Results</h2>
-          <p>School examination results and announcements will be published here.</p>
-        </section></main>
+        <main>
+          <section>
+            <h2>Student Results</h2>
+            <p>School examination results and announcements will be published here.</p>
+          </section>
+        </main>
       )}
 
       {page === 'contact' && (
-        <main><section>
-          <h2>Contact Our School</h2>
-          <p><b>School:</b> New Bright Future Elementary Public School</p>
-          <p><b>Location:</b> Malhan</p>
-          <p>Please visit the school for admission and other enquiries.</p>
-        </section></main>
+        <main>
+          <section>
+            <h2>Contact Our School</h2>
+            <p><b>School:</b> New Bright Future Elementary Public School</p>
+            <p><b>Location:</b> Malhan</p>
+          </section>
+        </main>
       )}
 
       {page === 'login' && (
@@ -260,15 +285,36 @@ export default function App() {
             <div style={{fontSize:45}}>🏫</div>
             <h1>Administrator Login</h1>
             <p>School Management Portal</p>
-            {message && <p style={{color:'#c62828'}}>{message}</p>}
-            <input type="email" placeholder="Admin Email" value={email}
-              onChange={e => setEmail(e.target.value)} required />
-            <input type="password" placeholder="Password" value={password}
-              onChange={e => setPassword(e.target.value)} required />
-            <button disabled={busy || roleChecking}>
-              {busy || roleChecking ? 'PLEASE WAIT...' : 'SECURE LOGIN'}
+
+            {message && (
+              <p style={{color:'#c62828'}}>{message}</p>
+            )}
+
+            <input
+              type="email"
+              placeholder="Admin Email"
+              value={email}
+              onChange={e => setEmail(e.target.value)}
+              required
+            />
+
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              required
+            />
+
+            <button disabled={busy}>
+              {busy ? 'PLEASE WAIT...' : 'SECURE LOGIN'}
             </button>
-            <button type="button" className="secondary" onClick={() => setPage('home')}>
+
+            <button
+              type="button"
+              className="secondary"
+              onClick={() => setPage('home')}
+            >
               BACK TO WEBSITE
             </button>
           </form>
@@ -279,14 +325,18 @@ export default function App() {
         <div className="admin-layout">
           <aside className="sidebar">
             <h2>🏫 SCHOOL ADMIN</h2>
-            <p style={{color:'#dbeaff',fontSize:12,marginBottom:20}}>Management Portal</p>
+            <p style={{color:'#dbeaff'}}>Management Portal</p>
+
             {sections.map(([id, icon, label]) => (
-              <button key={id}
+              <button
+                key={id}
                 onClick={() => openSection(id)}
-                style={{background:active === id ? '#1769d2' : 'transparent'}}>
+                style={{background:active === id ? '#1769d2' : 'transparent'}}
+              >
                 {icon} &nbsp; {label}
               </button>
             ))}
+
             <button onClick={logout}>🚪 Logout</button>
           </aside>
 
@@ -294,41 +344,41 @@ export default function App() {
             <h1>{titles[active]}</h1>
             <p>Welcome, {user.email}</p>
 
-            {message && <p style={{color:'#c62828'}}>{message}</p>}
+            {message && (
+              <p style={{color:'#c62828'}}>{message}</p>
+            )}
 
             {active === 'overview' ? (
-              <>
-                <div className="stats">
-                  {[
-                    ['Students', counts.students, '🎓'],
-                    ['Teachers', counts.teachers, '👩‍🏫'],
-                    ['Results', counts.results, '📊'],
-                    ['Admissions', counts.admissions, '📝']
-                  ].map(([label, value, icon]) => (
-                    <div className="stat-card" key={label}>
-                      <h3>{icon} {label}</h3>
-                      <strong>{value ?? '...'}</strong>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="feature-grid">
-                  <div className="feature"><h3>💼 Job Applications</h3><strong>{counts.job_applications ?? 0}</strong></div>
-                  <div className="feature"><h3>📢 Notices</h3><strong>{counts.notices ?? 0}</strong></div>
-                  <div className="feature"><h3>🔐 Account</h3><p>Administrator access active</p></div>
-                </div>
-              </>
+              <div className="stats">
+                {[
+                  ['Students', counts.students, '🎓'],
+                  ['Teachers', counts.teachers, '👩‍🏫'],
+                  ['Results', counts.results, '📊'],
+                  ['Admissions', counts.admissions, '📝']
+                ].map(([label, value, icon]) => (
+                  <div className="stat-card" key={label}>
+                    <h3>{icon} {label}</h3>
+                    <strong>{value ?? '...'}</strong>
+                  </div>
+                ))}
+              </div>
             ) : (
               <section>
                 <h2>{titles[active]}</h2>
-                {loading ? <p>Loading records...</p> :
-                  records.length === 0 ? <p>No records found in this section.</p> :
+
+                {loading ? (
+                  <p>Loading records...</p>
+                ) : records.length === 0 ? (
+                  <p>No records found in this section.</p>
+                ) : (
                   <div style={{overflowX:'auto'}}>
-                    <table style={{width:'100%',borderCollapse:'collapse',background:'white'}}>
+                    <table style={{width:'100%',borderCollapse:'collapse'}}>
                       <thead>
                         <tr>
                           {Object.keys(records[0]).map(key => (
-                            <th key={key} style={{padding:12,textAlign:'left',borderBottom:'1px solid #ddd',color:'#102b50'}}>{key}</th>
+                            <th key={key} style={{padding:12,textAlign:'left'}}>
+                              {key}
+                            </th>
                           ))}
                         </tr>
                       </thead>
@@ -336,7 +386,7 @@ export default function App() {
                         {records.map((record,index) => (
                           <tr key={record.id || index}>
                             {Object.keys(records[0]).map(key => (
-                              <td key={key} style={{padding:12,borderBottom:'1px solid #eee'}}>
+                              <td key={key} style={{padding:12}}>
                                 {String(record[key] ?? '')}
                               </td>
                             ))}
@@ -345,7 +395,7 @@ export default function App() {
                       </tbody>
                     </table>
                   </div>
-                }
+                )}
               </section>
             )}
           </div>
