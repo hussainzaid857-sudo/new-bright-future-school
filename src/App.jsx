@@ -121,16 +121,4 @@ export default function App() {
 
         {page === 'admissions' && (
           <section>
-            <h2>Admission Applications</h2>
-            {admissions.map(a => (
-              <p key={a.id}>{a.student_name} — {a.class_name} — {a.status}</p>
-            ))}
-          </section>
-        )}
-
-        {loading && <p>Loading records...</p>}
-        <button onClick={loadData}>Refresh Records</button>
-      </main>
-    </div>
-  );
-}
+            <h2>Admission
