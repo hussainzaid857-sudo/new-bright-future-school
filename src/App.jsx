@@ -1,124 +1,217 @@
-
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { supabase } from './supabase';
 import './style.css';
 
 export default function App() {
-  const [session, setSession] = useState(null);
-  const [page, setPage] = useState('dashboard');
+  const [page, setPage] = useState('home');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [students, setStudents] = useState([]);
-  const [teachers, setTeachers] = useState([]);
-  const [admissions, setAdmissions] = useState([]);
-  const [loading, setLoading] = useState(false);
-
-  useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-    });
-
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, newSession) => setSession(newSession)
-    );
-
-    return () => listener.subscription.unsubscribe();
-  }, []);
-
-  async function loadData() {
-    setLoading(true);
-    const [s, t, a] = await Promise.all([
-      supabase.from('students').select('*').order('created_at', { ascending: false }),
-      supabase.from('teachers').select('*').order('created_at', { ascending: false }),
-      supabase.from('admissions').select('*').order('created_at', { ascending: false })
-    ]);
-    if (!s.error) setStudents(s.data);
-    if (!t.error) setTeachers(t.data);
-    if (!a.error) setAdmissions(a.data);
-    setLoading(false);
-  }
-
-  useEffect(() => {
-    if (session) loadData();
-  }, [session]);
+  const [busy, setBusy] = useState(false);
 
   async function login(e) {
     e.preventDefault();
+    setBusy(true);
     const { error } = await supabase.auth.signInWithPassword({
       email, password
     });
+    setBusy(false);
     if (error) alert(error.message);
+    else setPage('admin');
   }
 
   async function logout() {
     await supabase.auth.signOut();
+    setPage('home');
   }
 
-  if (!session) return (
-    <div className="login-page">
-      <form className="login-card" onSubmit={login}>
-        <h1>School Admin Login</h1>
-        <p>New Bright Future Elementary Public School</p>
-        <input type="email" placeholder="Admin Email" value={email}
-          onChange={e => setEmail(e.target.value)} required />
-        <input type="password" placeholder="Password" value={password}
-          onChange={e => setPassword(e.target.value)} required />
-        <button type="submit">Login</button>
-      </form>
-    </div>
-  );
-
-  const stats = [
-    ['Students', students.length, '🎓'],
-    ['Teachers', teachers.length, '👩‍🏫'],
-    ['Admissions', admissions.length, '📝']
-  ];
-
   return (
-    <div className="admin-layout">
-      <aside className="sidebar">
-        <h2>🏫 School Admin</h2>
-        {['dashboard', 'students', 'teachers', 'admissions'].map(item => (
-          <button key={item} onClick={() => setPage(item)}>
-            {item.toUpperCase()}
-          </button>
-        ))}
-        <button onClick={logout}>LOGOUT</button>
-      </aside>
-
-      <main className="admin-main">
-        <h1>Admin Dashboard</h1>
-        <p>New Bright Future Elementary Public School, Malhan</p>
-
-        {page === 'dashboard' && (
-          <div className="stats">
-            {stats.map(([name, count, icon]) => (
-              <div className="stat-card" key={name}>
-                <h2>{icon} {count}</h2>
-                <p>{name}</p>
-              </div>
-            ))}
+    <>
+      <header>
+        <div className="school-brand">
+          <div style={{fontSize:42}}>🏫</div>
+          <div>
+            <h1>NEW BRIGHT FUTURE</h1>
+            <p>ELEMENTARY PUBLIC SCHOOL</p>
+            <small>MALHAN • EDUCATION FOR A BRIGHTER FUTURE</small>
           </div>
-        )}
+        </div>
 
-        {page === 'students' && (
+        <nav>
+          {['home','about','academics','admissions','teachers','results','contact'].map(item => (
+            <button key={item} onClick={() => setPage(item)}>
+              {item.toUpperCase()}
+            </button>
+          ))}
+          <button onClick={() => setPage('login')}>ADMIN LOGIN</button>
+        </nav>
+      </header>
+
+      {page === 'home' && (
+        <>
+          <div className="hero">
+            <div className="hero-content">
+              <span className="hero-tag">WELCOME TO OUR SCHOOL</span>
+              <h2>Building Bright Minds for a Better Tomorrow</h2>
+              <p>
+                Quality education, strong values and a brighter future
+                for every child.
+              </p>
+              <button onClick={() => setPage('admissions')}>
+                APPLY FOR ADMISSION →
+              </button>
+              <button className="secondary" onClick={() => setPage('about')}>
+                DISCOVER OUR SCHOOL
+              </button>
+            </div>
+          </div>
+
+          <main>
+            <div className="welcome">
+              <span>WELCOME</span>
+              <h2>Education That Builds the Future</h2>
+              <p>
+                New Bright Future Elementary Public School, Malhan,
+                is dedicated to providing a positive learning environment
+                where students can grow, learn and succeed.
+              </p>
+            </div>
+
+            <div className="feature-grid">
+              <div className="feature">
+                <div>📚</div>
+                <h3>Quality Education</h3>
+                <p>Learning with knowledge, discipline and confidence.</p>
+              </div>
+              <div className="feature">
+                <div>👩‍🏫</div>
+                <h3>Dedicated Teachers</h3>
+                <p>Supporting every student's educational journey.</p>
+              </div>
+              <div className="feature">
+                <div>🌟</div>
+                <h3>Bright Future</h3>
+                <p>Helping children discover their potential.</p>
+              </div>
+            </div>
+
+            <section className="admission-banner">
+              <h2>Give Your Child a Bright Future</h2>
+              <p>Start your child's educational journey with us.</p>
+              <button onClick={() => setPage('admissions')}>
+                ADMISSION INFORMATION
+              </button>
+            </section>
+          </main>
+        </>
+      )}
+
+      {page === 'about' && (
+        <main>
           <section>
-            <h2>Students Records</h2>
-            {students.map(s => (
-              <p key={s.id}>{s.name} — {s.class_name}</p>
-            ))}
+            <span>ABOUT US</span>
+            <h2>New Bright Future Elementary Public School</h2>
+            <p>
+              Located in Malhan, our school aims to provide quality
+              elementary education in a supportive and welcoming
+              environment.
+            </p>
+            <h3>Our Mission</h3>
+            <p>To encourage learning, good character and confidence.</p>
+            <h3>Our Vision</h3>
+            <p>To help every child become a responsible and successful individual.</p>
           </section>
-        )}
+        </main>
+      )}
 
-        {page === 'teachers' && (
+      {page === 'academics' && (
+        <main>
           <section>
-            <h2>Teachers Records</h2>
-            {teachers.map(t => (
-              <p key={t.id}>{t.name} — {t.subject}</p>
-            ))}
+            <h2>Academic Programs</h2>
+            <p>Our academic program is designed to support children's learning and development.</p>
+            <div className="feature-grid">
+              <div className="feature"><h3>Primary Education</h3><p>Foundational learning and skills.</p></div>
+              <div className="feature"><h3>Elementary Education</h3><p>Knowledge, creativity and development.</p></div>
+            </div>
           </section>
-        )}
+        </main>
+      )}
 
-        {page === 'admissions' && (
+      {page === 'admissions' && (
+        <main>
           <section>
-            <h2>Admission
+            <h2>Admissions</h2>
+            <p>Welcome to New Bright Future Elementary Public School, Malhan.</p>
+            <p>For admission information, please contact the school administration.</p>
+            <h3>Admission enquiry</h3>
+            <p>Visit the school to obtain admission details and application forms.</p>
+          </section>
+        </main>
+      )}
+
+      {page === 'teachers' && (
+        <main>
+          <section>
+            <h2>Our Teachers</h2>
+            <p>Our dedicated teaching team supports students in their learning journey.</p>
+            <p>Teacher profiles will be published here by the school administration.</p>
+          </section>
+        </main>
+      )}
+
+      {page === 'results' && (
+        <main>
+          <section>
+            <h2>Student Results</h2>
+            <p>School examination results and announcements will be published here.</p>
+          </section>
+        </main>
+      )}
+
+      {page === 'contact' && (
+        <main>
+          <section>
+            <h2>Contact Our School</h2>
+            <p><b>School:</b> New Bright Future Elementary Public School</p>
+            <p><b>Location:</b> Malhan</p>
+            <p>Please visit the school for admission and other enquiries.</p>
+          </section>
+        </main>
+      )}
+
+      {page === 'login' && (
+        <div className="login-page">
+          <form className="login-card" onSubmit={login}>
+            <div style={{fontSize:45}}>🏫</div>
+            <h1>Administrator Login</h1>
+            <p>School Management Portal</p>
+            <input type="email" placeholder="Admin Email"
+              value={email} onChange={e => setEmail(e.target.value)} required />
+            <input type="password" placeholder="Password"
+              value={password} onChange={e => setPassword(e.target.value)} required />
+            <button disabled={busy}>{busy ? 'Please wait...' : 'SECURE LOGIN'}</button>
+            <button type="button" className="secondary"
+              onClick={() => setPage('home')}>BACK TO WEBSITE</button>
+          </form>
+        </div>
+      )}
+
+      {page === 'admin' && (
+        <main>
+          <section>
+            <h2>School Administration</h2>
+            <p>You are signed in. Continue to your school management portal.</p>
+            <button onClick={() => window.location.reload()}>OPEN ADMIN PORTAL</button>
+            <button onClick={logout}>LOGOUT</button>
+          </section>
+        </main>
+      )}
+
+      <footer>
+        <h2>NEW BRIGHT FUTURE</h2>
+        <p>Elementary Public School • Malhan</p>
+        <p>Education • Character • Success</p>
+        <p>© {new Date().getFullYear()} New Bright Future Elementary Public School</p>
+      </footer>
+    </>
+  );
+}
