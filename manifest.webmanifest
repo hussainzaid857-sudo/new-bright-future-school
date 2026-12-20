@@ -1,0 +1,13 @@
+{
+  "id": "/",
+  "name": "New Bright Future Elementary Public School",
+  "short_name": "New Bright Future",
+  "description": "New Bright Future Elementary Public School, Malhan",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1e40af",
+  "orientation": "portrait",
+  "icons": []
+}
