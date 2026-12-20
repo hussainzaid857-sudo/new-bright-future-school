@@ -1,67 +1,135 @@
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { supabase } from './supabase';
+import './style.css';
 
 export default function App() {
-  const [menu, setMenu] = useState('home');
+  const [session, setSession] = useState(null);
+  const [page, setPage] = useState('dashboard');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loggedIn, setLoggedIn] = useState(false);
+  const [students, setStudents] = useState([]);
+  const [teachers, setTeachers] = useState([]);
+  const [admissions, setAdmissions] = useState([]);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => {
+      setSession(data.session);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange(
+      (_event, newSession) => setSession(newSession)
+    );
+
+    return () => listener.subscription.unsubscribe();
+  }, []);
+
+  async function loadData() {
+    setLoading(true);
+    const [s, t, a] = await Promise.all([
+      supabase.from('students').select('*').order('created_at', { ascending: false }),
+      supabase.from('teachers').select('*').order('created_at', { ascending: false }),
+      supabase.from('admissions').select('*').order('created_at', { ascending: false })
+    ]);
+    if (!s.error) setStudents(s.data);
+    if (!t.error) setTeachers(t.data);
+    if (!a.error) setAdmissions(a.data);
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    if (session) loadData();
+  }, [session]);
+
+  async function login(e) {
+    e.preventDefault();
+    const { error } = await supabase.auth.signInWithPassword({
+      email, password
+    });
+    if (error) alert(error.message);
+  }
+
+  async function logout() {
+    await supabase.auth.signOut();
+  }
+
+  if (!session) return (
+    <div className="login-page">
+      <form className="login-card" onSubmit={login}>
+        <h1>School Admin Login</h1>
+        <p>New Bright Future Elementary Public School</p>
+        <input type="email" placeholder="Admin Email" value={email}
+          onChange={e => setEmail(e.target.value)} required />
+        <input type="password" placeholder="Password" value={password}
+          onChange={e => setPassword(e.target.value)} required />
+        <button type="submit">Login</button>
+      </form>
+    </div>
+  );
+
+  const stats = [
+    ['Students', students.length, '🎓'],
+    ['Teachers', teachers.length, '👩‍🏫'],
+    ['Admissions', admissions.length, '📝']
+  ];
 
   return (
-    <div>
-      <header>
-        <h1>New Bright Future Elementary Public School</h1>
-        <p>Malhan | Education for a Brighter Future</p>
-        <nav>
-          {['home','admission','teachers','results','admin'].map(item =>
-            <button key={item} onClick={() => setMenu(item)}>
-              {item.toUpperCase()}
-            </button>
-          )}
-        </nav>
-      </header>
+    <div className="admin-layout">
+      <aside className="sidebar">
+        <h2>🏫 School Admin</h2>
+        {['dashboard', 'students', 'teachers', 'admissions'].map(item => (
+          <button key={item} onClick={() => setPage(item)}>
+            {item.toUpperCase()}
+          </button>
+        ))}
+        <button onClick={logout}>LOGOUT</button>
+      </aside>
 
-      <main>
-        {menu === 'home' && (
+      <main className="admin-main">
+        <h1>Admin Dashboard</h1>
+        <p>New Bright Future Elementary Public School, Malhan</p>
+
+        {page === 'dashboard' && (
+          <div className="stats">
+            {stats.map(([name, count, icon]) => (
+              <div className="stat-card" key={name}>
+                <h2>{icon} {count}</h2>
+                <p>{name}</p>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {page === 'students' && (
           <section>
-            <h2>Welcome to Our School</h2>
-            <p>Quality Education, Bright Future.</p>
-            <button onClick={() => setMenu('admission')}>Apply for Admission</button>
+            <h2>Students Records</h2>
+            {students.map(s => (
+              <p key={s.id}>{s.name} — {s.class_name}</p>
+            ))}
           </section>
         )}
 
-        {menu === 'admission' && (
+        {page === 'teachers' && (
           <section>
-            <h2>Student Admission</h2>
-            <p>Admission portal coming soon.</p>
+            <h2>Teachers Records</h2>
+            {teachers.map(t => (
+              <p key={t.id}>{t.name} — {t.subject}</p>
+            ))}
           </section>
         )}
 
-        {menu === 'teachers' && <h2>Our Teachers</h2>}
-        {menu === 'results' && <h2>Student Results</h2>}
-
-        {menu === 'admin' && (
+        {page === 'admissions' && (
           <section>
-            <h2>Admin Login</h2>
-            {!loggedIn ? (
-              <form onSubmit={async e => {
-                e.preventDefault();
-                const { error } = await supabase.auth.signInWithPassword({
-                  email, password
-                });
-                if (!error) setLoggedIn(true);
-                else alert(error.message);
-              }}>
-                <input placeholder="Email" type="email" value={email}
-                  onChange={e => setEmail(e.target.value)} required />
-                <input placeholder="Password" type="password" value={password}
-                  onChange={e => setPassword(e.target.value)} required />
-                <button>Login</button>
-              </form>
-            ) : <h2>Welcome Admin!</h2>}
+            <h2>Admission Applications</h2>
+            {admissions.map(a => (
+              <p key={a.id}>{a.student_name} — {a.class_name} — {a.status}</p>
+            ))}
           </section>
         )}
+
+        {loading && <p>Loading records...</p>}
+        <button onClick={loadData}>Refresh Records</button>
       </main>
     </div>
   );
